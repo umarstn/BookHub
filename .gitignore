@@ -27,6 +27,7 @@ dotnet_sdk/
 dotnet-sdk-*.zip
 *.log
 promt.md
+prompt.md
 dotnet-install.ps1
 ARCHITECTURE.md
 CONTRIBUTING.md
