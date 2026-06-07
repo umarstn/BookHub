@@ -1,0 +1,169 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:BookHub.App.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        x:Class="BookHub.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="BookHub"
+        Width="1320"
+        Height="840"
+        MinWidth="1120"
+        MinHeight="720"
+        Background="#F5F6F8">
+    <Window.Styles>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+    </Window.Styles>
+
+    <Grid RowDefinitions="64,*,34" ColumnDefinitions="220,*,330">
+        <Border Grid.RowSpan="3" Background="#1F2430">
+            <Grid RowDefinitions="Auto,*,Auto" Margin="18">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="BookHub" Foreground="White" FontSize="26" FontWeight="SemiBold" />
+                    <TextBlock Text="Digital library" Foreground="#AEB8C8" FontSize="13" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Spacing="8" Margin="0,32,0,0">
+                    <Button Content="Library" HorizontalAlignment="Stretch" Background="#334155" Foreground="White" />
+                    <Button Content="EPUB Reader" HorizontalAlignment="Stretch" Background="Transparent" Foreground="#D3DAE6" />
+                    <Button Content="PDF Reader" HorizontalAlignment="Stretch" Background="Transparent" Foreground="#D3DAE6" />
+                    <Button Content="Bookmarks" HorizontalAlignment="Stretch" Background="Transparent" Foreground="#D3DAE6" />
+                    <Button Content="Annotations" HorizontalAlignment="Stretch" Background="Transparent" Foreground="#D3DAE6" />
+                    <Button Content="Settings" HorizontalAlignment="Stretch" Background="Transparent" Foreground="#D3DAE6" />
+                </StackPanel>
+
+                <Border Grid.Row="2" Background="#293241" CornerRadius="10" Padding="12">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Reading" Foreground="#AEB8C8" FontSize="12" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding PercentageRead}" Height="8" />
+                        <TextBlock Text="{Binding PageProgress}" Foreground="White" FontSize="12" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Border Grid.Column="1" Grid.ColumnSpan="2" Background="#FFFFFF" BorderBrush="#E0E4EA" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="20,12" ColumnSpacing="12">
+                <TextBox Watermark="Search title or author" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                <ComboBox Grid.Column="1" Width="150" ItemsSource="{Binding SortModes}" SelectedItem="{Binding SelectedSortMode}" />
+                <Button Grid.Column="2" Content="Import" Click="ImportBooksClicked" />
+                <Button Grid.Column="3" Content="Refresh" Command="{Binding RefreshCommand}" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="1" Margin="18" Background="White" CornerRadius="10" BorderBrush="#DEE4EC" BorderThickness="1">
+            <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="*,Auto" Margin="18,16,18,8">
+                    <StackPanel>
+                        <TextBlock Text="Library" FontSize="22" FontWeight="SemiBold" Foreground="#1F2937" />
+                        <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="#64748B" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Delete" Command="{Binding DeleteSelectedCommand}" />
+                </Grid>
+
+                <ListBox Grid.Row="1"
+                         Margin="12"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ItemsSource="{Binding Books}"
+                         SelectedItem="{Binding SelectedBook}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:BookCardViewModel">
+                            <Border Margin="0,0,0,8" Padding="14" CornerRadius="8" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1">
+                                <Grid ColumnDefinitions="54,*,Auto">
+                                    <Border Width="42" Height="58" CornerRadius="6" Background="#E7EDF4" ClipToBounds="True">
+                                        <Panel>
+                                            <TextBlock Text="{Binding FormatText}" 
+                                                       HorizontalAlignment="Center" 
+                                                       VerticalAlignment="Center" 
+                                                       FontSize="11" 
+                                                       FontWeight="SemiBold" 
+                                                       Foreground="#334155" />
+                                            <Image Source="{Binding Cover}" 
+                                                   Stretch="UniformToFill" 
+                                                   IsVisible="{Binding Cover, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </Panel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="3">
+                                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Foreground="#1F2937" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Author}" Foreground="#64748B" FontSize="13" />
+                                        <TextBlock Text="{Binding Location}" Foreground="#94A3B8" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="4">
+                                        <TextBlock Text="{Binding ProgressText}" Foreground="#0F766E" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                        <TextBlock Text="{Binding FormatText}" Foreground="#64748B" FontSize="12" HorizontalAlignment="Right" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="2" Margin="0,18,18,270" Background="White" CornerRadius="10" BorderBrush="#DEE4EC" BorderThickness="1">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="18,14" ColumnSpacing="8">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ReaderTitle}" FontSize="20" FontWeight="SemiBold" Foreground="#1F2937" />
+                        <TextBlock Text="{Binding ChapterProgress}" FontSize="12" Foreground="#64748B" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="-" Command="{Binding ZoomOutCommand}" />
+                    <Button Grid.Column="2" Content="+" Command="{Binding ZoomInCommand}" />
+                    <Button Grid.Column="3" Content="Rotate" Command="{Binding RotateCommand}" />
+                </Grid>
+
+                <Border Grid.Row="1" Margin="18,0" Padding="22" CornerRadius="8" Background="{Binding ReaderBackground}">
+                    <ScrollViewer>
+                        <TextBlock Text="{Binding ReaderBody}"
+                                   Foreground="{Binding ReaderForeground}"
+                                   FontSize="{Binding FontSize}"
+                                   LineHeight="{Binding ComputedLineHeight}"
+                                   TextWrapping="Wrap" />
+                    </ScrollViewer>
+                </Border>
+
+                <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" Margin="18,14" ColumnSpacing="10">
+                    <Button Content="Previous" Command="{Binding PreviousPageCommand}" />
+                    <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding PageProgress}" HorizontalAlignment="Center" Foreground="#475569" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding PercentageRead}" Height="8" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="Next" Command="{Binding NextPageCommand}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Grid.Column="2" Margin="0,0,18,18" VerticalAlignment="Bottom" Height="240" Background="#FFFFFF" CornerRadius="10" BorderBrush="#DEE4EC" BorderThickness="1">
+            <StackPanel Margin="18" Spacing="12">
+                <TextBlock Text="Details" FontSize="18" FontWeight="SemiBold" Foreground="#1F2937" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="10">
+                    <Button Content="Bookmark" Command="{Binding AddBookmarkCommand}" />
+                    <Button Grid.Column="1" Content="Note" Command="{Binding AddNoteCommand}" />
+                    <Button Grid.Row="1" Content="Theme" Command="{Binding ToggleThemeCommand}" />
+                    <CheckBox Grid.Row="1" Grid.Column="1" Content="Auto-save" IsChecked="{Binding AutoSave}" VerticalAlignment="Center" />
+                </Grid>
+
+                <TextBlock Text="Font size" Foreground="#64748B" FontSize="12" />
+                <Slider Minimum="12" Maximum="30" TickFrequency="1" Value="{Binding FontSize}" />
+                <TextBlock Text="Line height" Foreground="#64748B" FontSize="12" />
+                <Slider Minimum="1.2" Maximum="2.2" TickFrequency="0.1" Value="{Binding LineHeight}" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Background="#EEF2F7" BorderBrush="#D8DEE8" BorderThickness="0,1,0,0">
+            <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" Margin="20,0" Foreground="#475569" FontSize="12" />
+        </Border>
+    </Grid>
+</Window>

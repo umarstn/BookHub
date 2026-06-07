@@ -1,0 +1,35 @@
+## .NET / Visual Studio
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esult*/
+[Vv]isual[Ss]tudio.queries
+.vs/
+
+## VS Code
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+## User-specific files
+*.user
+*.userosscache
+*.sln.docstates
+
+## OS files
+.DS_Store
+Thumbs.db
+
+## BookHub Specific
+dotnet_sdk/
+dotnet-sdk-*.zip
+*.log
+promt.md
+dotnet-install.ps1
+
+## Persistence (Local Database)
+*.db
+*.db-shm
+*.db-wal

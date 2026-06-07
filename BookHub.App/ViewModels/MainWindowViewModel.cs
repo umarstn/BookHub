@@ -1,0 +1,340 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Media;
+using BookHub.Application;
+using BookHub.Domain;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using System.Collections.ObjectModel;
+
+namespace BookHub.App.ViewModels;
+
+public sealed partial class MainWindowViewModel(
+    LibraryService library,
+    ReaderService reader,
+    ISettingsRepository settings,
+    ILogger<MainWindowViewModel> logger) : ViewModelBase
+{
+    public ObservableCollection<BookCardViewModel> Books { get; } = [];
+    public IReadOnlyList<BookSortMode> SortModes { get; } =
+    [
+        BookSortMode.Recent,
+        BookSortMode.Title,
+        BookSortMode.Author,
+        BookSortMode.Progress,
+        BookSortMode.Format
+    ];
+
+    [ObservableProperty]
+    private string searchText = string.Empty;
+
+    [ObservableProperty]
+    private BookSortMode selectedSortMode = BookSortMode.Recent;
+
+    [ObservableProperty]
+    private BookCardViewModel? selectedBook;
+
+    [ObservableProperty]
+    private string statusMessage = "BookHub ready";
+
+    [ObservableProperty]
+    private string readerTitle = "Select a book";
+
+    [ObservableProperty]
+    private string readerBody = "Import EPUB or PDF files, then select a title to start reading.";
+
+    [ObservableProperty]
+    private int currentPage = 1;
+
+    [ObservableProperty]
+    private int currentChapter = 1;
+
+    [ObservableProperty]
+    private int totalPages = 1;
+
+    [ObservableProperty]
+    private int totalChapters = 1;
+
+    [ObservableProperty]
+    private double percentageRead;
+
+    [ObservableProperty]
+    private double fontSize = 18;
+
+    [ObservableProperty]
+    private double lineHeight = 1.5;
+
+    [ObservableProperty]
+    private ReadingTheme selectedTheme = ReadingTheme.Light;
+
+    [ObservableProperty]
+    private bool autoSave = true;
+
+    private string libraryFolder = string.Empty;
+
+    [ObservableProperty]
+    private double zoom = 1;
+
+    [ObservableProperty]
+    private int rotation;
+
+    public string PageProgress => $"Page {CurrentPage} / {TotalPages}";
+    public string ChapterProgress => $"Chapter {CurrentChapter} / {TotalChapters}";
+    public double ComputedLineHeight => FontSize * LineHeight;
+    public IBrush ReaderBackground => SelectedTheme switch
+    {
+        ReadingTheme.Dark => new SolidColorBrush(Color.Parse("#15171C")),
+        ReadingTheme.Sepia => new SolidColorBrush(Color.Parse("#F1E3C8")),
+        _ => new SolidColorBrush(Color.Parse("#FFFDF8"))
+    };
+
+    public IBrush ReaderForeground => SelectedTheme == ReadingTheme.Dark
+        ? new SolidColorBrush(Color.Parse("#F2F4F8"))
+        : new SolidColorBrush(Color.Parse("#20242B"));
+
+    [RelayCommand]
+    private async Task InitializeAsync()
+    {
+        var preferences = await settings.GetReaderPreferencesAsync(default);
+        libraryFolder = preferences.LibraryFolder;
+        SelectedTheme = preferences.Theme;
+        FontSize = preferences.FontSize;
+        LineHeight = preferences.LineHeight;
+        AutoSave = preferences.AutoSave;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        var summaries = await library.GetBooksAsync(SearchText, SelectedSortMode, default);
+        Books.Clear();
+        foreach (var summary in summaries)
+        {
+            Books.Add(new BookCardViewModel(summary));
+        }
+
+        StatusMessage = $"{Books.Count} book{(Books.Count == 1 ? string.Empty : "s")} in library";
+        SelectedBook ??= Books.FirstOrDefault();
+    }
+
+    public async Task ImportBooksAsync(IEnumerable<string> filePaths)
+    {
+        try
+        {
+            await library.ImportAsync(filePaths, default);
+            StatusMessage = "Import completed";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Book import failed");
+            StatusMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelectedBook))]
+    private async Task DeleteSelectedAsync()
+    {
+        if (SelectedBook is null)
+        {
+            return;
+        }
+
+        await library.DeleteAsync(SelectedBook.Id, default);
+        SelectedBook = null;
+        await RefreshAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(HasOpenBook))]
+    private async Task PreviousPageAsync()
+    {
+        await MoveToPageAsync(CurrentPage - 1);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasOpenBook))]
+    private async Task NextPageAsync()
+    {
+        await MoveToPageAsync(CurrentPage + 1);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasOpenBook))]
+    private async Task AddBookmarkAsync()
+    {
+        if (SelectedBook is null)
+        {
+            return;
+        }
+
+        await reader.AddBookmarkAsync(SelectedBook.Id, $"Page {CurrentPage}", CurrentPage, CurrentChapter, default);
+        StatusMessage = "Bookmark saved";
+    }
+
+    [RelayCommand(CanExecute = nameof(HasOpenBook))]
+    private async Task AddNoteAsync()
+    {
+        if (SelectedBook is null)
+        {
+            return;
+        }
+
+        await reader.AddAnnotationAsync(
+            SelectedBook.Id,
+            AnnotationKind.Note,
+            $"Reading note at page {CurrentPage}",
+            null,
+            CurrentPage,
+            CurrentChapter,
+            default);
+        StatusMessage = "Annotation saved";
+    }
+
+    [RelayCommand]
+    private async Task ToggleThemeAsync()
+    {
+        SelectedTheme = SelectedTheme switch
+        {
+            ReadingTheme.Light => ReadingTheme.Dark,
+            ReadingTheme.Dark => ReadingTheme.Sepia,
+            _ => ReadingTheme.Light
+        };
+        await SavePreferencesAsync();
+    }
+
+    [RelayCommand]
+    private void ZoomIn()
+    {
+        Zoom = Math.Min(2.5, Zoom + 0.1);
+    }
+
+    [RelayCommand]
+    private void ZoomOut()
+    {
+        Zoom = Math.Max(0.5, Zoom - 0.1);
+    }
+
+    [RelayCommand]
+    private void Rotate()
+    {
+        Rotation = (Rotation + 90) % 360;
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        _ = RefreshAsync();
+    }
+
+    partial void OnSelectedSortModeChanged(BookSortMode value)
+    {
+        _ = RefreshAsync();
+    }
+
+    partial void OnSelectedBookChanged(BookCardViewModel? value)
+    {
+        DeleteSelectedCommand.NotifyCanExecuteChanged();
+        PreviousPageCommand.NotifyCanExecuteChanged();
+        NextPageCommand.NotifyCanExecuteChanged();
+        AddBookmarkCommand.NotifyCanExecuteChanged();
+        AddNoteCommand.NotifyCanExecuteChanged();
+        _ = OpenSelectedAsync(value);
+    }
+
+    partial void OnCurrentPageChanged(int value)
+    {
+        OnPropertyChanged(nameof(PageProgress));
+    }
+
+    partial void OnCurrentChapterChanged(int value)
+    {
+        OnPropertyChanged(nameof(ChapterProgress));
+    }
+
+    partial void OnTotalPagesChanged(int value)
+    {
+        OnPropertyChanged(nameof(PageProgress));
+    }
+
+    partial void OnTotalChaptersChanged(int value)
+    {
+        OnPropertyChanged(nameof(ChapterProgress));
+    }
+
+    partial void OnFontSizeChanged(double value)
+    {
+        OnPropertyChanged(nameof(ComputedLineHeight));
+        _ = SavePreferencesAsync();
+    }
+
+    partial void OnLineHeightChanged(double value)
+    {
+        OnPropertyChanged(nameof(ComputedLineHeight));
+        _ = SavePreferencesAsync();
+    }
+
+    partial void OnSelectedThemeChanged(ReadingTheme value)
+    {
+        OnPropertyChanged(nameof(ReaderBackground));
+        OnPropertyChanged(nameof(ReaderForeground));
+    }
+
+    partial void OnAutoSaveChanged(bool value)
+    {
+        _ = SavePreferencesAsync();
+    }
+
+    private async Task OpenSelectedAsync(BookCardViewModel? book)
+    {
+        if (book is null)
+        {
+            ReaderTitle = "Select a book";
+            ReaderBody = "Import EPUB or PDF files, then select a title to start reading.";
+            return;
+        }
+
+        var snapshot = await reader.OpenAsync(book.Id, default);
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        ReaderTitle = snapshot.Title;
+        ReaderBody = snapshot.Body;
+        CurrentPage = snapshot.Page;
+        CurrentChapter = snapshot.Chapter;
+        TotalPages = snapshot.TotalPages;
+        TotalChapters = snapshot.TotalChapters;
+        PercentageRead = snapshot.PercentageRead;
+        StatusMessage = $"Opened {snapshot.Title}";
+    }
+
+    private async Task MoveToPageAsync(int page)
+    {
+        if (SelectedBook is null)
+        {
+            return;
+        }
+
+        CurrentPage = Math.Clamp(page, 1, TotalPages);
+        CurrentChapter = Math.Clamp((int)Math.Ceiling(CurrentPage / Math.Max(TotalPages / (double)TotalChapters, 1)), 1, TotalChapters);
+        PercentageRead = Math.Round(CurrentPage / (double)Math.Max(TotalPages, 1) * 100, 1);
+
+        if (AutoSave)
+        {
+            await reader.SaveProgressAsync(SelectedBook.Id, CurrentPage, CurrentChapter, TotalPages, default);
+        }
+    }
+
+    private bool HasSelectedBook()
+        => SelectedBook is not null;
+
+    private bool HasOpenBook()
+        => SelectedBook is not null;
+
+    private Task SavePreferencesAsync()
+        => settings.SaveReaderPreferencesAsync(
+            new ReaderPreferences(SelectedTheme, "Inter", FontSize, LineHeight, libraryFolder, AutoSave),
+            default);
+}
