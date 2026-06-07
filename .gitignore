@@ -28,6 +28,9 @@ dotnet-sdk-*.zip
 *.log
 promt.md
 dotnet-install.ps1
+ARCHITECTURE.md
+CONTRIBUTING.md
+INSTALLATION.md
 
 ## Persistence (Local Database)
 *.db
