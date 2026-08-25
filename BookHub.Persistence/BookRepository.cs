@@ -22,16 +22,7 @@ public sealed class BookRepository(BookHubDbContext db) : IBookRepository
                 || book.Authors.Any(link => EF.Functions.Like(link.Author.Name, $"%{normalizedSearch}%")));
         }
 
-        query = sortMode switch
-        {
-            BookSortMode.Title => query.OrderBy(book => book.Title),
-            BookSortMode.Author => query.OrderBy(book => book.Authors.Select(link => link.Author.Name).FirstOrDefault()),
-            BookSortMode.Progress => query.OrderByDescending(book => book.ReadingProgress != null ? book.ReadingProgress.PercentageRead : 0),
-            BookSortMode.Format => query.OrderBy(book => book.Format).ThenBy(book => book.Title),
-            _ => query.OrderByDescending(book => book.LastOpenedAt)
-        };
-
-        return await query
+        var summaries = await query
             .Select(book => new BookSummary(
                 book.Id,
                 book.Title,
@@ -47,6 +38,15 @@ public sealed class BookRepository(BookHubDbContext db) : IBookRepository
                 book.ImportedAt,
                 book.LastOpenedAt))
             .ToListAsync(cancellationToken);
+
+        return sortMode switch
+        {
+            BookSortMode.Title => summaries.OrderBy(s => s.Title).ToList(),
+            BookSortMode.Author => summaries.OrderBy(s => s.Author).ToList(),
+            BookSortMode.Progress => summaries.OrderByDescending(s => s.PercentageRead).ToList(),
+            BookSortMode.Format => summaries.OrderBy(s => s.Format).ThenBy(s => s.Title).ToList(),
+            _ => summaries.OrderByDescending(s => s.LastOpenedAt).ToList()
+        };
     }
 
     public Task<Book?> GetByIdAsync(Guid id, CancellationToken cancellationToken)

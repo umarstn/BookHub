@@ -7,11 +7,13 @@ public sealed class DatabaseSeeder(BookHubDbContext db)
 {
     public async Task InitializeAsync(CancellationToken cancellationToken)
     {
-        await db.Database.MigrateAsync(cancellationToken);
+        // For initial development, EnsureCreated ensures the DB and tables exist.
+        // We will move to full Migrations in the next phase.
+        await db.Database.EnsureCreatedAsync(cancellationToken);
 
         if (!await db.Users.AnyAsync(cancellationToken))
         {
-            db.Users.Add(new User { DisplayName = "BookHub Reader" });
+            db.Users.Add(new User { Id = Guid.NewGuid(), DisplayName = "BookHub Reader" });
         }
 
         if (!await db.Settings.AnyAsync(cancellationToken))
