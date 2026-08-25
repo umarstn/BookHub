@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Avalonia.Media.Imaging;
 using BookHub.Application;
+using BookHub.Domain;
 
 namespace BookHub.App.ViewModels;
 
@@ -28,6 +29,7 @@ public sealed class BookCardViewModel
     public Guid Id => _summary.Id;
     public string Title => _summary.Title;
     public string Author => _summary.Author;
+    public BookFormat Format => _summary.Format;
     public string FormatText => _summary.Format.ToString().ToUpperInvariant();
     public string ProgressText => $"{_summary.PercentageRead:0.#}%";
     public string Location => _summary.FilePath;

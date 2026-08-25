@@ -41,6 +41,9 @@ public sealed partial class MainWindowViewModel(
     private string statusMessage = "BookHub ready";
 
     [ObservableProperty]
+    private string activeSection = "Library";
+
+    [ObservableProperty]
     private string readerTitle = "Select a book";
 
     [ObservableProperty]
@@ -94,6 +97,11 @@ public sealed partial class MainWindowViewModel(
     public IBrush ReaderForeground => SelectedTheme == ReadingTheme.Dark
         ? new SolidColorBrush(Color.Parse("#F2F4F8"))
         : new SolidColorBrush(Color.Parse("#20242B"));
+
+    public ITransform ReaderTransform => new TransformGroup
+    {
+        Children = [new ScaleTransform(Zoom, Zoom), new RotateTransform(Rotation)]
+    };
 
     [RelayCommand]
     private async Task InitializeAsync()
@@ -205,6 +213,52 @@ public sealed partial class MainWindowViewModel(
     }
 
     [RelayCommand]
+    private void ShowLibrary()
+    {
+        ActiveSection = "Library";
+        StatusMessage = $"{Books.Count} book{(Books.Count == 1 ? string.Empty : "s")} in library";
+    }
+
+    [RelayCommand]
+    private void ShowEpubReader()
+    {
+        ActiveSection = "EPUB Reader";
+        SelectFirstBook(BookFormat.Epub);
+    }
+
+    [RelayCommand]
+    private void ShowPdfReader()
+    {
+        ActiveSection = "PDF Reader";
+        SelectFirstBook(BookFormat.Pdf);
+    }
+
+    [RelayCommand]
+    private void ShowBookmarks()
+    {
+        ActiveSection = "Bookmarks";
+        StatusMessage = SelectedBook is null
+            ? "Select a book to manage bookmarks"
+            : $"Bookmarks for {SelectedBook.Title}";
+    }
+
+    [RelayCommand]
+    private void ShowAnnotations()
+    {
+        ActiveSection = "Annotations";
+        StatusMessage = SelectedBook is null
+            ? "Select a book to manage annotations"
+            : $"Annotations for {SelectedBook.Title}";
+    }
+
+    [RelayCommand]
+    private void ShowSettings()
+    {
+        ActiveSection = "Settings";
+        StatusMessage = "Reader settings are available in the details panel";
+    }
+
+    [RelayCommand]
     private void ZoomIn()
     {
         Zoom = Math.Min(2.5, Zoom + 0.1);
@@ -283,6 +337,28 @@ public sealed partial class MainWindowViewModel(
     partial void OnAutoSaveChanged(bool value)
     {
         _ = SavePreferencesAsync();
+    }
+
+    partial void OnZoomChanged(double value)
+    {
+        OnPropertyChanged(nameof(ReaderTransform));
+    }
+
+    partial void OnRotationChanged(int value)
+    {
+        OnPropertyChanged(nameof(ReaderTransform));
+    }
+
+    private void SelectFirstBook(BookFormat format)
+    {
+        var book = Books.FirstOrDefault(item => item.Format == format);
+        if (book is null)
+        {
+            StatusMessage = $"No {format} books in library";
+            return;
+        }
+
+        SelectedBook = book;
     }
 
     private async Task OpenSelectedAsync(BookCardViewModel? book)

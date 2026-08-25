@@ -26,7 +26,7 @@ public sealed class ReaderService(IBookRepository books, IBookContentProvider co
         }
         catch (Exception ex)
         {
-            body = $"Error loading book content: {ex.Message}";
+            body = $"This book's file is unavailable. Re-import it from the Import button to continue.\n\nDetails: {ex.Message}";
         }
 
         return new ReaderSnapshot(
