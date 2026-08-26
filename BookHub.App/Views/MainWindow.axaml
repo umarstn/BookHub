@@ -60,7 +60,7 @@
             <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="20,12" ColumnSpacing="12">
                 <TextBox PlaceholderText="Search title or author" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
                 <ComboBox Grid.Column="1" Width="150" ItemsSource="{Binding SortModes}" SelectedItem="{Binding SelectedSortMode}" />
-                <Button Grid.Column="2" Content="Import" Click="ImportBooksClicked" />
+                <Button Grid.Column="2" Content="Import books" Click="ImportBooksClicked" Background="#0F766E" Foreground="White" />
                 <Button Grid.Column="3" Content="Refresh" Command="{Binding RefreshCommand}" />
             </Grid>
         </Border>
@@ -112,6 +112,14 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+
+                <Border Grid.Row="1" Margin="12" Padding="24" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" IsVisible="{Binding IsLibraryEmpty}">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
+                        <TextBlock Text="Your library is empty" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#1F2937" />
+                        <TextBlock Text="Start with an EPUB or PDF from your computer." Foreground="#64748B" HorizontalAlignment="Center" />
+                        <Button Content="Import your first book" Click="ImportBooksClicked" Background="#0F766E" Foreground="White" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
 

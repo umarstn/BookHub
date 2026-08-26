@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using BookHub.App.ViewModels;
+using System;
 using System.Linq;
 
 namespace BookHub.App.Views;
@@ -21,24 +22,32 @@ public partial class MainWindow : Window
 
     private async void ImportBooksClicked(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel || !StorageProvider.CanOpen)
+        if (DataContext is not MainWindowViewModel viewModel)
         {
             return;
         }
 
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
         {
-            Title = "Import EPUB or PDF books",
-            AllowMultiple = true,
-            FileTypeFilter = [BookFiles]
-        });
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Import EPUB or PDF books",
+                AllowMultiple = true,
+                FileTypeFilter = [BookFiles]
+            });
 
-        var localPaths = files
-            .Select(file => file.TryGetLocalPath())
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Select(path => path!)
-            .ToArray();
+            var localPaths = files
+                .Select(file => file.TryGetLocalPath() ?? (file.Path.IsFile ? file.Path.LocalPath : null))
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Select(path => path!)
+                .ToArray();
 
-        await viewModel.ImportBooksAsync(localPaths);
+            await viewModel.ImportBooksAsync(localPaths);
+        }
+        catch (Exception ex)
+        {
+            await viewModel.ImportBooksAsync([]);
+            viewModel.StatusMessage = $"Unable to open the file picker: {ex.Message}";
+        }
     }
 }

@@ -44,6 +44,12 @@ public sealed partial class MainWindowViewModel(
     private string activeSection = "Library";
 
     [ObservableProperty]
+    private bool isLibraryEmpty;
+
+    [ObservableProperty]
+    private bool isImporting;
+
+    [ObservableProperty]
     private string readerTitle = "Select a book";
 
     [ObservableProperty]
@@ -126,21 +132,44 @@ public sealed partial class MainWindowViewModel(
         }
 
         StatusMessage = $"{Books.Count} book{(Books.Count == 1 ? string.Empty : "s")} in library";
+        IsLibraryEmpty = Books.Count == 0;
         SelectedBook ??= Books.FirstOrDefault();
     }
 
     public async Task ImportBooksAsync(IEnumerable<string> filePaths)
     {
+        if (IsImporting)
+        {
+            return;
+        }
+
+        var paths = filePaths
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (paths.Length == 0)
+        {
+            StatusMessage = "No local EPUB or PDF files were selected";
+            return;
+        }
+
+        IsImporting = true;
+        StatusMessage = $"Importing {paths.Length} book{(paths.Length == 1 ? string.Empty : "s")}...";
         try
         {
-            await library.ImportAsync(filePaths, default);
-            StatusMessage = "Import completed";
+            await library.ImportAsync(paths, default);
+            StatusMessage = $"Imported {paths.Length} book{(paths.Length == 1 ? string.Empty : "s")}";
             await RefreshAsync();
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Book import failed");
             StatusMessage = ex.Message;
+        }
+        finally
+        {
+            IsImporting = false;
         }
     }
 
