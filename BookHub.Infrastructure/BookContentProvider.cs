@@ -37,8 +37,22 @@ public sealed class BookContentProvider : IBookContentProvider
     {
         using var pdf = PdfDocument.Open(filePath);
         var index = Math.Clamp(pageNumber, 1, pdf.NumberOfPages);
-        var page = pdf.GetPage(index);
-        return page.Text;
+        var text = pdf.GetPage(index).Text.Trim();
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            return text;
+        }
+
+        for (var candidate = 1; candidate <= pdf.NumberOfPages; candidate++)
+        {
+            text = pdf.GetPage(candidate).Text.Trim();
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                return $"Page {candidate}\n\n{text}";
+            }
+        }
+
+        return "This PDF contains no extractable text. It may be scanned or image-only.";
     }
 
     private static string HtmlToPlainText(string html)

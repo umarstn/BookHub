@@ -83,6 +83,7 @@ public sealed partial class MainWindowViewModel(
     private bool autoSave = true;
 
     private string libraryFolder = string.Empty;
+    private bool isInitializing;
 
     [ObservableProperty]
     private double zoom = 1;
@@ -109,16 +110,23 @@ public sealed partial class MainWindowViewModel(
         Children = [new ScaleTransform(Zoom, Zoom), new RotateTransform(Rotation)]
     };
 
-    [RelayCommand]
-    private async Task InitializeAsync()
+    public async Task InitializeAsync()
     {
-        var preferences = await settings.GetReaderPreferencesAsync(default);
-        libraryFolder = preferences.LibraryFolder;
-        SelectedTheme = preferences.Theme;
-        FontSize = preferences.FontSize;
-        LineHeight = preferences.LineHeight;
-        AutoSave = preferences.AutoSave;
-        await RefreshAsync();
+        isInitializing = true;
+        try
+        {
+            var preferences = await settings.GetReaderPreferencesAsync(default);
+            libraryFolder = preferences.LibraryFolder;
+            SelectedTheme = preferences.Theme;
+            FontSize = preferences.FontSize;
+            LineHeight = preferences.LineHeight;
+            AutoSave = preferences.AutoSave;
+            await RefreshAsync();
+        }
+        finally
+        {
+            isInitializing = false;
+        }
     }
 
     [RelayCommand]
@@ -158,9 +166,13 @@ public sealed partial class MainWindowViewModel(
         StatusMessage = $"Importing {paths.Length} book{(paths.Length == 1 ? string.Empty : "s")}...";
         try
         {
-            await library.ImportAsync(paths, default);
-            StatusMessage = $"Imported {paths.Length} book{(paths.Length == 1 ? string.Empty : "s")}";
+            var existingBookIds = Books.Select(book => book.Id).ToHashSet();
+            var importedCount = await library.ImportAsync(paths, default);
+            StatusMessage = importedCount == paths.Length
+                ? $"Imported {importedCount} book{(importedCount == 1 ? string.Empty : "s")}"
+                : $"Imported {importedCount} book{(importedCount == 1 ? string.Empty : "s")}; duplicates skipped";
             await RefreshAsync();
+            SelectedBook = Books.FirstOrDefault(book => !existingBookIds.Contains(book.Id)) ?? SelectedBook;
         }
         catch (Exception ex)
         {
@@ -188,7 +200,7 @@ public sealed partial class MainWindowViewModel(
 
     [RelayCommand(CanExecute = nameof(HasSelectedBook))]
     private Task OpenSelectedBookAsync()
-        => OpenSelectedAsync(SelectedBook);
+        => OpenSelectedBookAndShowAsync();
 
     [RelayCommand(CanExecute = nameof(HasOpenBook))]
     private async Task PreviousPageAsync()
@@ -311,12 +323,12 @@ public sealed partial class MainWindowViewModel(
 
     partial void OnSearchTextChanged(string value)
     {
-        _ = RefreshAsync();
+        _ = ExecuteSafelyAsync(RefreshAsync, "Unable to refresh the library");
     }
 
     partial void OnSelectedSortModeChanged(BookSortMode value)
     {
-        _ = RefreshAsync();
+        _ = ExecuteSafelyAsync(RefreshAsync, "Unable to refresh the library");
     }
 
     partial void OnSelectedBookChanged(BookCardViewModel? value)
@@ -327,7 +339,7 @@ public sealed partial class MainWindowViewModel(
         NextPageCommand.NotifyCanExecuteChanged();
         AddBookmarkCommand.NotifyCanExecuteChanged();
         AddNoteCommand.NotifyCanExecuteChanged();
-        _ = OpenSelectedAsync(value);
+        _ = ExecuteSafelyAsync(() => OpenSelectedAsync(value), "Unable to open the selected book");
     }
 
     partial void OnCurrentPageChanged(int value)
@@ -353,13 +365,19 @@ public sealed partial class MainWindowViewModel(
     partial void OnFontSizeChanged(double value)
     {
         OnPropertyChanged(nameof(ComputedLineHeight));
-        _ = SavePreferencesAsync();
+        if (!isInitializing)
+        {
+            _ = ExecuteSafelyAsync(SavePreferencesAsync, "Unable to save reader preferences");
+        }
     }
 
     partial void OnLineHeightChanged(double value)
     {
         OnPropertyChanged(nameof(ComputedLineHeight));
-        _ = SavePreferencesAsync();
+        if (!isInitializing)
+        {
+            _ = ExecuteSafelyAsync(SavePreferencesAsync, "Unable to save reader preferences");
+        }
     }
 
     partial void OnSelectedThemeChanged(ReadingTheme value)
@@ -370,7 +388,10 @@ public sealed partial class MainWindowViewModel(
 
     partial void OnAutoSaveChanged(bool value)
     {
-        _ = SavePreferencesAsync();
+        if (!isInitializing)
+        {
+            _ = ExecuteSafelyAsync(SavePreferencesAsync, "Unable to save reader preferences");
+        }
     }
 
     partial void OnZoomChanged(double value)
@@ -449,8 +470,32 @@ public sealed partial class MainWindowViewModel(
     private bool HasOpenBook()
         => SelectedBook is not null;
 
+    private async Task OpenSelectedBookAndShowAsync()
+    {
+        if (SelectedBook is null)
+        {
+            return;
+        }
+
+        ActiveSection = SelectedBook.Format == BookFormat.Epub ? "EPUB Reader" : "PDF Reader";
+        await OpenSelectedAsync(SelectedBook);
+    }
+
     private Task SavePreferencesAsync()
         => settings.SaveReaderPreferencesAsync(
             new ReaderPreferences(SelectedTheme, "Inter", FontSize, LineHeight, libraryFolder, AutoSave),
             default);
+
+    private async Task ExecuteSafelyAsync(Func<Task> operation, string failureMessage)
+    {
+        try
+        {
+            await operation();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "{FailureMessage}", failureMessage);
+            StatusMessage = $"{failureMessage}: {ex.Message}";
+        }
+    }
 }

@@ -45,9 +45,9 @@ public sealed class FileSystemBookImportService : IBookImportService
         int pageCount = 0;
         int chapterCount = 0;
 
-        if (format == BookFormat.Epub)
+        try
         {
-            try
+            if (format == BookFormat.Epub)
             {
                 var epub = await EpubReader.ReadBookAsync(destination);
                 title = epub.Title ?? title;
@@ -60,28 +60,19 @@ public sealed class FileSystemBookImportService : IBookImportService
                     coverPath = await SaveCoverAsync(epub.CoverImage, safeName, cancellationToken);
                 }
             }
-            catch
-            {
-                // Fallback to defaults
-            }
-        }
-        else // PDF
-        {
-            try
+            else
             {
                 using var pdf = PdfDocument.Open(destination);
                 title = pdf.Information.Title ?? title;
                 author = pdf.Information.Author ?? "Unknown";
                 pageCount = pdf.NumberOfPages;
-                chapterCount = 1; // Basic PDF
-                
-                // PDF cover extraction is complex, skipping for now to focus on stability
-                // Future improvement: Render first page using SkiaSharp/Pdfium
+                chapterCount = 1;
             }
-            catch
-            {
-                // Fallback to defaults
-            }
+        }
+        catch
+        {
+            File.Delete(destination);
+            throw;
         }
 
         return new BookImportResult(

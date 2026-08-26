@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace BookHub.App;
 
@@ -27,28 +28,36 @@ public partial class App : Avalonia.Application
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            using (var seedScope = Program.AppHost.Services.CreateScope())
-            {
-                seedScope.ServiceProvider.GetRequiredService<DatabaseSeeder>()
-                    .InitializeAsync(default)
-                    .GetAwaiter()
-                    .GetResult();
-            }
-
             windowScope = Program.AppHost.Services.CreateScope();
             var viewModel = windowScope.ServiceProvider.GetRequiredService<MainWindowViewModel>();
-            viewModel.InitializeCommand.Execute(null);
 
             desktop.MainWindow = new MainWindow
             {
                 DataContext = viewModel
             };
             desktop.Exit += (_, _) => windowScope.Dispose();
+            _ = InitializeApplicationAsync(viewModel);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
+
+    private static async Task InitializeApplicationAsync(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            using var seedScope = Program.AppHost.Services.CreateScope();
+            await seedScope.ServiceProvider.GetRequiredService<DatabaseSeeder>()
+                .InitializeAsync(default);
+            await viewModel.InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "BookHub startup initialization failed");
+            viewModel.StatusMessage = $"BookHub could not load the library: {ex.Message}";
+        }
+    }
     public override void RegisterServices()
     {
         base.RegisterServices();
