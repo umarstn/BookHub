@@ -186,6 +186,10 @@ public sealed partial class MainWindowViewModel(
         await RefreshAsync();
     }
 
+    [RelayCommand(CanExecute = nameof(HasSelectedBook))]
+    private Task OpenSelectedBookAsync()
+        => OpenSelectedAsync(SelectedBook);
+
     [RelayCommand(CanExecute = nameof(HasOpenBook))]
     private async Task PreviousPageAsync()
     {
@@ -318,6 +322,7 @@ public sealed partial class MainWindowViewModel(
     partial void OnSelectedBookChanged(BookCardViewModel? value)
     {
         DeleteSelectedCommand.NotifyCanExecuteChanged();
+        OpenSelectedBookCommand.NotifyCanExecuteChanged();
         PreviousPageCommand.NotifyCanExecuteChanged();
         NextPageCommand.NotifyCanExecuteChanged();
         AddBookmarkCommand.NotifyCanExecuteChanged();
@@ -429,6 +434,12 @@ public sealed partial class MainWindowViewModel(
         if (AutoSave)
         {
             await reader.SaveProgressAsync(SelectedBook.Id, CurrentPage, CurrentChapter, TotalPages, default);
+        }
+
+        var snapshot = await reader.OpenAsync(SelectedBook.Id, default, CurrentPage, CurrentChapter);
+        if (snapshot is not null)
+        {
+            ReaderBody = snapshot.Body;
         }
     }
 

@@ -4,7 +4,7 @@ namespace BookHub.Application;
 
 public sealed class ReaderService(IBookRepository books, IBookContentProvider contentProvider)
 {
-    public async Task<ReaderSnapshot?> OpenAsync(Guid bookId, CancellationToken cancellationToken)
+    public async Task<ReaderSnapshot?> OpenAsync(Guid bookId, CancellationToken cancellationToken, int? page = null, int? chapter = null)
     {
         var book = await books.GetByIdAsync(bookId, cancellationToken);
         if (book is null)
@@ -20,8 +20,8 @@ public sealed class ReaderService(IBookRepository books, IBookContentProvider co
             body = await contentProvider.GetContentAsync(
                 book.FilePath, 
                 book.Format, 
-                progress.LastPage, 
-                progress.LastChapter, 
+                page ?? progress.LastPage,
+                chapter ?? progress.LastChapter,
                 cancellationToken);
         }
         catch (Exception ex)
@@ -33,8 +33,8 @@ public sealed class ReaderService(IBookRepository books, IBookContentProvider co
             book.Id,
             book.Title,
             book.Format,
-            progress.LastPage,
-            progress.LastChapter,
+            page ?? progress.LastPage,
+            chapter ?? progress.LastChapter,
             Math.Max(book.PageCount, 1),
             Math.Max(book.ChapterCount, 1),
             progress.PercentageRead,
